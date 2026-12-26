@@ -2,60 +2,414 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мой Плеер</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WaveX Player</title>
     <style>
-        body { font-family: sans-serif; background: #121212; color: white; margin: 0; padding: 20px; padding-bottom: 100px; }
-        .tab { display: none; }
-        .tab.active { display: block; }
-        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1e1e1e; display: flex; justify-content: space-around; padding: 15px; border-top: 1px solid #333; }
-        .nav button { background: none; border: none; color: #aaa; font-size: 16px; font-weight: bold; }
-        .nav button.active { color: #1db954; }
-        input[type="file"] { margin: 20px 0; }
-        audio { width: 100%; margin-top: 20px; }
+        :root {
+            --accent: #1ed760;
+            --accent-glow: rgba(30, 215, 96, 0.35);
+            --bg: #09090d;
+            --card: rgba(255, 255, 255, 0.06);
+            --glass: rgba(18, 18, 24, 0.78);
+            --tg-bg: #0e1621;
+            --tg-user: #2b5278;
+            --tg-bot: #182533;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+
+        /* Динамический размытый фон от обложки */
+        #dynamic-bg { position: fixed; inset: -40px; background-size: cover; background-position: center; filter: blur(55px) brightness(0.35); z-index: -1; transition: background-image 0.8s ease; opacity: 0.8; }
+
+        /* Экраны */
+        .screen { flex: 1; overflow-y: auto; padding: 20px 16px 150px; display: none; animation: fadeIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; background: linear-gradient(90deg, #fff, #a5a5b5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .pill-btn { background: var(--card); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; backdrop-filter: blur(10px); cursor: pointer; transition: 0.2s; }
+        .pill-btn:active { transform: scale(0.95); }
+
+        /* Карточка загрузки */
+        .upload-zone { background: linear-gradient(135deg, rgba(30,215,96,0.18), rgba(30,215,96,0.04)); border: 1px dashed rgba(30,215,96,0.5); border-radius: 16px; padding: 14px; text-align: center; margin-bottom: 18px; cursor: pointer; display: block; transition: 0.2s; }
+        .upload-zone:active { transform: scale(0.98); background: rgba(30,215,96,0.25); }
+        .upload-zone span { color: var(--accent); font-weight: 700; font-size: 15px; }
+        input[type="file"] { display: none; }
+
+        /* Список треков */
+        .track-item { display: flex; align-items: center; background: var(--card); padding: 10px 12px; border-radius: 14px; margin-bottom: 10px; backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.04); transition: all 0.2s; }
+        .track-item:active { transform: scale(0.98); }
+        .track-item.playing { background: rgba(30, 215, 96, 0.14); border-color: rgba(30, 215, 96, 0.4); box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+        .cover-wrap { position: relative; width: 50px; height: 50px; border-radius: 10px; overflow: hidden; margin-right: 12px; background: #1e1e28; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .cover-wrap img { width: 100%; height: 100%; object-fit: cover; }
+        .track-info { flex: 1; overflow: hidden; }
+        .track-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .track-artist { font-size: 13px; color: #9a9aa8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* Анимация эквалайзера */
+        .eq { display: none; gap: 2px; align-items: flex-end; height: 14px; margin-left: 8px; }
+        .track-item.playing .eq { display: flex; }
+        .eq span { width: 3px; background: var(--accent); border-radius: 2px; animation: bounce 0.8s infinite ease-in-out; }
+        .eq span:nth-child(2) { animation-delay: 0.2s; }
+        .eq span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+        /* Чат в стиле Telegram */
+        #chat-screen { background: var(--tg-bg); padding-bottom: 195px; }
+        .msg { max-width: 84%; padding: 11px 14px; border-radius: 18px; margin-bottom: 10px; font-size: 15px; line-height: 1.4; animation: popIn 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28); box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .msg.user { background: linear-gradient(135deg, #2b5278, #366694); margin-left: auto; border-bottom-right-radius: 4px; }
+        .msg.bot { background: var(--tg-bot); margin-right: auto; border-bottom-left-radius: 4px; border: 1px solid rgba(255,255,255,0.05); }
+        .chat-card { display: flex; align-items: center; background: rgba(0,0,0,0.28); padding: 9px; border-radius: 12px; margin-top: 8px; }
+        .chat-card img { width: 48px; height: 48px; border-radius: 8px; margin-right: 10px; object-fit: cover; }
+        .chat-btns { display: flex; gap: 6px; margin-top: 6px; }
+        .c-btn { border: none; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s; }
+        .c-btn:active { transform: scale(0.93); }
+        .c-btn.play { background: #3a76f0; color: #fff; }
+        .c-btn.save { background: var(--accent); color: #000; }
+
+        /* Панель ввода в чате */
+        .chat-bar { position: fixed; bottom: 124px; left: 0; right: 0; background: rgba(23, 33, 43, 0.92); backdrop-filter: blur(15px); padding: 8px 10px; display: none; gap: 7px; align-items: center; border-top: 1px solid rgba(255,255,255,0.07); z-index: 15; }
+        .chat-bar input { flex: 1; background: #242f3d; border: none; color: #fff; padding: 11px 15px; border-radius: 22px; font-size: 15px; outline: none; }
+        .circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: #242f3d; color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: 0.2s; }
+        .circle-btn:active { transform: scale(0.9); }
+        .circle-btn.rec { background: #ff3b30; animation: pulseRed 1.2s infinite; }
+        @keyframes pulseRed { 0% { box-shadow: 0 0 0 0 rgba(255,59,48,0.7); } 70% { box-shadow: 0 0 0 12px rgba(255,59,48,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,48,0); } }
+
+        /* Стеклянный мини-плеер */
+        .mini-player { position: fixed; bottom: 60px; left: 8px; right: 8px; height: 60px; background: var(--glass); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; display: flex; align-items: center; padding: 0 12px; z-index: 20; box-shadow: 0 8px 25px rgba(0,0,0,0.5); cursor: pointer; }
+        .mp-controls { display: flex; gap: 12px; align-items: center; }
+        .mp-controls button { background: none; border: none; color: #fff; font-size: 20px; padding: 6px; cursor: pointer; }
+
+        /* Полноэкранный плеер (выдвижная шторка) */
+        .full-player { position: fixed; inset: 0; background: linear-gradient(180deg, #1b1b26 0%, #09090d 100%); z-index: 50; display: flex; flex-direction: column; padding: 24px 24px 40px; transform: translateY(100%); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+        .full-player.open { transform: translateY(0); }
+        .fp-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .fp-cover { width: 100%; aspect-ratio: 1/1; max-width: 320px; margin: 0 auto 28px; border-radius: 24px; background: #1e1e28; box-shadow: 0 20px 50px rgba(0,0,0,0.6); overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 80px; }
+        .fp-cover img { width: 100%; height: 100%; object-fit: cover; }
+        .progress-wrap { margin: 20px 0; }
+        input[type="range"] { width: 100%; accent-color: var(--accent); height: 5px; border-radius: 5px; background: rgba(255,255,255,0.15); }
+        .time-row { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-top: 6px; }
+        .fp-controls { display: flex; justify-content: space-around; align-items: center; margin-top: auto; }
+        .fp-controls button { background: none; border: none; color: #fff; font-size: 26px; cursor: pointer; transition: 0.15s; }
+        .fp-controls button:active { transform: scale(0.88); }
+        .fp-play { width: 68px; height: 68px; border-radius: 50% !important; background: var(--accent) !important; color: #000 !important; font-size: 28px !important; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 25px var(--accent-glow); }
+
+        /* Нижняя навигация */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: rgba(12, 12, 16, 0.92); backdrop-filter: blur(15px); border-top: 1px solid rgba(255,255,255,0.06); display: flex; z-index: 20; }
+        .nav-item { flex: 1; background: none; border: none; color: #6e6e7a; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+        .nav-item.active { color: var(--accent); }
     </style>
 </head>
 <body>
+    <div id="dynamic-bg"></div>
 
-    <div id="player-tab" class="tab active">
-        <h2>Моя музыка</h2>
-        <p>Выберите трек с телефона:</p>
-        <input type="file" id="file-input" accept="audio/*">
-        <div id="track-name" style="margin-top: 10px; font-weight: bold;">Трек не выбран</div>
-        <audio id="audio-player" controls></audio>
+    <!-- Экран 1: Плеер -->
+    <div id="player-screen" class="screen active">
+        <div class="header">
+            <h1>WaveX</h1>
+            <button class="pill-btn" onclick="clearPlaylist()">Очистить</button>
+        </div>
+        <label class="upload-zone">
+            <span>+ Загрузить треки с телефона</span>
+            <input type="file" id="local-files" accept="audio/*" multiple>
+        </label>
+        <div id="playlist"></div>
     </div>
 
-    <div id="chat-tab" class="tab">
-        <h2>Чат-поиск</h2>
-        <p>Здесь скоро будет поиск треков и распознавание музыки!</p>
+    <!-- Экран 2: Чат -->
+    <div id="chat-screen" class="screen">
+        <div class="header" style="margin-bottom:12px;">
+            <h1 style="font-size:20px;">Музыкальный Бот</h1>
+            <button class="pill-btn" onclick="setShazamKey()">🔑 Shazam API</button>
+        </div>
+        <div class="msg bot">Напиши название песни, запиши звук с микрофона 🎙️ или скинь видео из TikTok 📎 — найду трек и добавлю в плеер!</div>
+        <div id="chat-messages"></div>
     </div>
 
-    <div class="nav">
-        <button id="btn-player" class="active" onclick="switchTab('player')">🎵 Плеер</button>
-        <button id="btn-chat" onclick="switchTab('chat')">💬 Чат-поиск</button>
+    <!-- Панель ввода чата -->
+    <div id="chat-bar" class="chat-bar">
+        <label class="circle-btn" title="Видео/Аудио файл">📎<input type="file" id="media-upload" accept="audio/*,video/*"></label>
+        <button id="mic-btn" class="circle-btn" onclick="toggleRecord()">🎙️</button>
+        <input type="text" id="chat-input" placeholder="Поиск трека..." onkeypress="if(event.key==='Enter') sendSearch()">
+        <button class="circle-btn" style="background:var(--accent); color:#000;" onclick="sendSearch()">➤</button>
     </div>
 
+    <!-- Мини-плеер -->
+    <div class="mini-player" onclick="openFullPlayer()">
+        <div class="cover-wrap" style="width:42px; height:42px;"><img id="mp-cover" style="display:none;"><span id="mp-icon">🎵</span></div>
+        <div class="track-info">
+            <div id="mp-title" class="track-title">WaveX готов</div>
+            <div id="mp-artist" class="track-artist">Выбери музыку</div>
+        </div>
+        <div class="mp-controls" onclick="event.stopPropagation()">
+            <button id="mp-play" onclick="togglePlay()">▶️</button>
+            <button onclick="nextTrack()">⏭</button>
+        </div>
+    </div>
+
+    <!-- Полноэкранный плеер -->
+    <div id="full-player" class="full-player">
+        <div class="fp-top">
+            <button class="pill-btn" onclick="closeFullPlayer()">⌄ Свернуть</button>
+            <span style="font-size:12px; color:#888; font-weight:700;">СЕЙЧАС ИГРАЕТ</span>
+            <div style="width:70px;"></div>
+        </div>
+        <div class="fp-cover"><img id="fp-cover" style="display:none;"><span id="fp-icon">🎵</span></div>
+        <div style="text-align:center;">
+            <div id="fp-title" style="font-size:22px; font-weight:800; margin-bottom:6px;">Трек не выбран</div>
+            <div id="fp-artist" style="font-size:15px; color:#9a9aa8;">Исполнитель</div>
+        </div>
+        <div class="progress-wrap">
+            <input type="range" id="seek-bar" value="0" min="0" max="100" oninput="seekAudio(this.value)">
+            <div class="time-row"><span id="cur-time">0:00</span><span id="dur-time">0:00</span></div>
+        </div>
+        <div class="fp-controls">
+            <button id="shuffle-btn" onclick="toggleShuffle()" style="opacity:0.4;">🔀</button>
+            <button onclick="prevTrack()">⏮</button>
+            <button id="fp-play" class="fp-play" onclick="togglePlay()">▶️</button>
+            <button onclick="nextTrack()">⏭</button>
+            <button id="repeat-btn" onclick="toggleRepeat()" style="opacity:0.4;">🔁</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <button id="nav-player" class="nav-item active" onclick="switchTab('player')"><span style="font-size:20px;">🎧</span>Плеер</button>
+        <button id="nav-chat" class="nav-item" onclick="switchTab('chat')"><span style="font-size:20px;">💬</span>Чат-поиск</button>
+    </div>
+    <audio id="audio"></audio>
     <script>
-        function switchTab(tabName) {
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
-            document.getElementById(tabName + '-tab').classList.add('active');
-            document.getElementById('btn-' + tabName).classList.add('active');
+        let tracks = JSON.parse(localStorage.getItem('wavex_tracks') || '[]');
+        let currentIndex = -1, isShuffle = false, isRepeat = false;
+        let mediaRecorder, audioChunks = [], isRecording = false;
+        const audio = document.getElementById('audio');
+
+        function vibro(ms = 15) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+        function switchTab(tab) {
+            vibro();
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(tab + '-screen').classList.add('active');
+            document.getElementById('nav-' + tab).classList.add('active');
+            document.getElementById('chat-bar').style.display = (tab === 'chat') ? 'flex' : 'none';
         }
 
-        const fileInput = document.getElementById('file-input');
-        const audioPlayer = document.getElementById('audio-player');
-        const trackName = document.getElementById('track-name');
+        function saveTracks() {
+            const toSave = tracks.filter(t => !t.isLocal);
+            localStorage.setItem('wavex_tracks', JSON.stringify(toSave));
+        }
 
-        fileInput.addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const url = URL.createObjectURL(file);
-                audioPlayer.src = url;
-                trackName.textContent = "Играет: " + file.name;
-                audioPlayer.play();
+        document.getElementById('local-files').addEventListener('change', function(e) {
+            for (let file of e.target.files) {
+                tracks.push({
+                    title: file.name.replace(/\.[^/.]+$/, ""),
+                    artist: "Локальный файл",
+                    url: URL.createObjectURL(file),
+                    cover: "",
+                    isLocal: true
+                });
             }
+            renderPlaylist();
+            if (currentIndex === -1 && tracks.length > 0) playTrack(0);
         });
+
+        function renderPlaylist() {
+            const list = document.getElementById('playlist');
+            if (tracks.length === 0) {
+                list.innerHTML = '<p style="color:#666; text-align:center; margin-top:50px;">Плейлист пуст. Загрузи MP3 с телефона или найди треки в Чате!</p>';
+                return;
+            }
+            list.innerHTML = tracks.map((t, i) => `
+                <div class="track-item ${i === currentIndex ? 'playing' : ''}" onclick="playTrack(${i})">
+                    <div class="cover-wrap">${t.cover ? `<img src="${t.cover}">` : '🎵'}</div>
+                    <div class="track-info">
+                        <div class="track-title">${t.title}</div>
+                        <div class="track-artist">${t.artist}</div>
+                    </div>
+                    <div class="eq"><span></span><span></span><span></span></div>
+                </div>
+            `).join('');
+        }
+
+        function playTrack(index) {
+            if (index < 0 || index >= tracks.length) return;
+            vibro(20);
+            currentIndex = index;
+            const t = tracks[index];
+            audio.src = t.url;
+            audio.play();
+            updatePlayerUI(t.title, t.artist, t.cover, true);
+            renderPlaylist();
+        }
+
+        function updatePlayerUI(title, artist, cover, playing) {
+            ['mp-title', 'fp-title'].forEach(id => document.getElementById(id).textContent = title);
+            ['mp-artist', 'fp-artist'].forEach(id => document.getElementById(id).textContent = artist);
+            ['mp-play', 'fp-play'].forEach(id => document.getElementById(id).textContent = playing ? '⏸' : '▶️');
+            
+            const bg = document.getElementById('dynamic-bg');
+            if (cover) {
+                const hdCover = cover.replace('100x100bb', '600x600bb');
+                ['mp-cover', 'fp-cover'].forEach(id => { const el = document.getElementById(id); el.src = hdCover; el.style.display = 'block'; });
+                ['mp-icon', 'fp-icon'].forEach(id => document.getElementById(id).style.display = 'none');
+                bg.style.backgroundImage = `url(${hdCover})`;
+            } else {
+                ['mp-cover', 'fp-cover'].forEach(id => document.getElementById(id).style.display = 'none');
+                ['mp-icon', 'fp-icon'].forEach(id => document.getElementById(id).style.display = 'flex');
+                bg.style.backgroundImage = 'none';
+            }
+        }
+
+        function togglePlay() {
+            if (!audio.src) return;
+            vibro();
+            if (audio.paused) { audio.play(); ['mp-play', 'fp-play'].forEach(id => document.getElementById(id).textContent = '⏸'); }
+            else { audio.pause(); ['mp-play', 'fp-play'].forEach(id => document.getElementById(id).textContent = '▶️'); }
+        }
+
+        function nextTrack() {
+            if (!tracks.length) return;
+            let next = isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length;
+            playTrack(next);
+        }
+
+        function prevTrack() {
+            if (!tracks.length) return;
+            playTrack((currentIndex - 1 + tracks.length) % tracks.length);
+        }
+
+        audio.addEventListener('ended', () => isRepeat ? playTrack(currentIndex) : nextTrack());
+        audio.addEventListener('timeupdate', () => {
+            if (!audio.duration) return;
+            document.getElementById('seek-bar').value = (audio.currentTime / audio.duration) * 100;
+            document.getElementById('cur-time').textContent = fmtTime(audio.currentTime);
+            document.getElementById('dur-time').textContent = fmtTime(audio.duration);
+        });
+
+        function seekAudio(val) { if (audio.duration) audio.currentTime = (val / 100) * audio.duration; }
+        function fmtTime(s) { const m = Math.floor(s / 60), sec = Math.floor(s % 60); return `${m}:${sec < 10 ? '0' : ''}${sec}`; }
+        function openFullPlayer() { vibro(); document.getElementById('full-player').classList.add('open'); }
+        function closeFullPlayer() { vibro(); document.getElementById('full-player').classList.remove('open'); }
+        function toggleShuffle() { vibro(); isShuffle = !isShuffle; document.getElementById('shuffle-btn').style.opacity = isShuffle ? '1' : '0.4'; }
+        function toggleRepeat() { vibro(); isRepeat = !isRepeat; document.getElementById('repeat-btn').style.opacity = isRepeat ? '1' : '0.4'; }
+        function clearPlaylist() { if (confirm('Очистить сохранённые треки?')) { tracks = []; currentIndex = -1; saveTracks(); renderPlaylist(); } }
+        async function sendSearch(customQuery) {
+            const input = document.getElementById('chat-input');
+            const query = customQuery || input.value.trim();
+            if (!query) return;
+            if (!customQuery) input.value = '';
+            vibro();
+
+            addMsg(query, 'user');
+            const botMsg = addMsg('🔎 Ищу треки...', 'bot');
+
+            try {
+                const res = await fetch(`https://apple.com{encodeURIComponent(query)}&media=music&limit=4`);
+                const data = await res.json();
+                if (!data.results.length) { botMsg.textContent = 'Ничего не нашёл 😔 Попробуй иначе.'; return; }
+
+                botMsg.innerHTML = 'Результаты поиска:' + data.results.map(item => {
+                    const t = item.trackName.replace(/'/g, ""), a = item.artistName.replace(/'/g, "");
+                    return `<div class="chat-card">
+                        <img src="${item.artworkUrl100}">
+                        <div style="flex:1; overflow:hidden;">
+                            <div class="track-title">${item.trackName}</div>
+                            <div class="track-artist">${item.artistName}</div>
+                            <div class="chat-btns">
+                                <button class="c-btn play" onclick="previewTrack('${item.previewUrl}', '${t}', '${a}', '${item.artworkUrl100}')">▶ Слушать</button>
+                                <button class="c-btn save" onclick="saveToPlaylist('${item.previewUrl}', '${t}', '${a}', '${item.artworkUrl100}')">+ В плеер</button>
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch (e) { botMsg.textContent = 'Ошибка соединения.'; }
+        }
+
+        function addMsg(text, who) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'msg ' + who;
+            div.textContent = text;
+            box.appendChild(div);
+            const scr = document.getElementById('chat-screen');
+            scr.scrollTop = scr.scrollHeight;
+            return div;
+        }
+
+        function previewTrack(url, title, artist, cover) {
+            vibro();
+            audio.src = url;
+            audio.play();
+            updatePlayerUI(title, artist, cover, true);
+        }
+
+        function saveToPlaylist(url, title, artist, cover) {
+            vibro(30);
+            tracks.push({ title, artist, url, cover, isLocal: false });
+            saveTracks();
+            renderPlaylist();
+            addMsg(`✅ Трек «${title}» добавлен в твой плеер!`, 'bot');
+        }
+
+        function setShazamKey() {
+            const cur = localStorage.getItem('shazam_key') || '';
+            const key = prompt('Вставь свой бесплатный RapidAPI Key для Shazam (сохранится только на телефоне):', cur);
+            if (key !== null) { localStorage.setItem('shazam_key', key.trim()); addMsg('🔑 Ключ Shazam обновлён!', 'bot'); }
+        }
+
+        async function toggleRecord() {
+            const btn = document.getElementById('mic-btn');
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => recognizeAudio(new Blob(audioChunks, { type: 'audio/webm' }));
+                    mediaRecorder.start();
+                    isRecording = true;
+                    btn.classList.add('rec');
+                    vibro(40);
+                    setTimeout(() => { if (isRecording) toggleRecord(); }, 6000);
+                } catch (e) { addMsg('Нет доступа к микрофону. Разреши доступ в настройках телефона.', 'bot'); }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                btn.classList.remove('rec');
+            }
+        }
+
+        document.getElementById('media-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) { addMsg(`📎 Файл: ${file.name}`, 'user'); recognizeAudio(file); }
+        });
+
+        async function recognizeAudio(blob) {
+            const key = localStorage.getItem('shazam_key');
+            const botMsg = addMsg('🎧 Слушаю и распознаю...', 'bot');
+            if (!key) {
+                botMsg.innerHTML = 'Для распознавания нужен бесплатный ключ <b>Shazam API (RapidAPI)</b>. Нажми кнопку <b>🔑 Shazam API</b> вверху чата и вставь ключ!';
+                return;
+            }
+            try {
+                const form = new FormData();
+                form.append('upload_file', blob, 'sample.webm');
+                const res = await fetch('https://rapidapi.com', {
+                    method: 'POST',
+                    headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': 'https://rapidapi.com' },
+                    body: form
+                });
+                const data = await res.json();
+                if (data && data.track) {
+                    const found = `${data.track.subtitle} - ${data.track.title}`;
+                    botMsg.textContent = `🔥 Нашёл: ${found}`;
+                    sendSearch(found);
+                } else { botMsg.textContent = 'Не удалось распознать мелодию 😔 Попробуй записать погромче.'; }
+            } catch (e) { botMsg.textContent = 'Ошибка при обращении к Shazam API. Проверь ключ.'; }
+        }
+
+        renderPlaylist();
     </script>
 </body>
 </html>
