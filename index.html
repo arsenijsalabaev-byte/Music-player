@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой Плеер</title>
+    <style>
+        body { font-family: sans-serif; background: #121212; color: white; margin: 0; padding: 20px; padding-bottom: 100px; }
+        .tab { display: none; }
+        .tab.active { display: block; }
+        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1e1e1e; display: flex; justify-content: space-around; padding: 15px; border-top: 1px solid #333; }
+        .nav button { background: none; border: none; color: #aaa; font-size: 16px; font-weight: bold; }
+        .nav button.active { color: #1db954; }
+        input[type="file"] { margin: 20px 0; }
+        audio { width: 100%; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="player-tab" class="tab active">
+        <h2>Моя музыка</h2>
+        <p>Выберите трек с телефона:</p>
+        <input type="file" id="file-input" accept="audio/*">
+        <div id="track-name" style="margin-top: 10px; font-weight: bold;">Трек не выбран</div>
+        <audio id="audio-player" controls></audio>
+    </div>
+
+    <div id="chat-tab" class="tab">
+        <h2>Чат-поиск</h2>
+        <p>Здесь скоро будет поиск треков и распознавание музыки!</p>
+    </div>
+
+    <div class="nav">
+        <button id="btn-player" class="active" onclick="switchTab('player')">🎵 Плеер</button>
+        <button id="btn-chat" onclick="switchTab('chat')">💬 Чат-поиск</button>
+    </div>
+
+    <script>
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName + '-tab').classList.add('active');
+            document.getElementById('btn-' + tabName).classList.add('active');
+        }
+
+        const fileInput = document.getElementById('file-input');
+        const audioPlayer = document.getElementById('audio-player');
+        const trackName = document.getElementById('track-name');
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                audioPlayer.src = url;
+                trackName.textContent = "Играет: " + file.name;
+                audioPlayer.play();
+            }
+        });
+    </script>
+</body>
+</html>
