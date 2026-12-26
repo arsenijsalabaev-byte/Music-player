@@ -18,9 +18,10 @@ jobs:
           java-version: '17'
       - run: |
           mkdir -p www
-          cp index.html www/
+          cp index.html style.css app.js www/ || true
           npm install
-          npx cap init "Music Chat" "com.arsenij.musicplayer" --web-dir=www
+          npx cap init "AppleWave" "com.arsenij.applewave" --web-dir=www
+          node -e 'const fs=require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.arsenij.applewave",appName:"AppleWave",webDir:"www",server:{url:"https://github.io",cleartext:true}}));'
           npx cap add android
           npx cap sync
           cd android && chmod +x gradlew && ./gradlew assembleDebug
