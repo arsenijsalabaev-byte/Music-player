@@ -21,7 +21,7 @@ jobs:
           cp index.html style.css app.js www/ || true
           npm install
           npx cap init "AppleWave" "com.arsenij.applewave" --web-dir=www
-          node -e 'const fs=require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.arsenij.applewave",appName:"AppleWave",webDir:"www",server:{url:"https://github.io",cleartext:true}}));'
+          node -e 'const fs=require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.arsenij.applewave",appName:"AppleWave",webDir:"www",server:{url:"https://github.io",allowNavigation:["arsenijsalabaev-byte.github.io","*.github.io"],cleartext:true}}));'
           npx cap add android
           npx cap sync
           cd android && chmod +x gradlew && ./gradlew assembleDebug
