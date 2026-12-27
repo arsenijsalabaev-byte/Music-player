@@ -100,22 +100,49 @@ const toggleShuffle = () => { vibro(); shuffle = !shuffle; document.getElementBy
 const toggleRepeat = () => { vibro(); repeat = !repeat; document.getElementById('btn-rep').style.opacity = repeat ? '1' : '0.4'; };
 const clearTracks = () => { if (confirm('Очистить список?')) { tracks = []; curIdx = -1; saveStore(); renderList(); } };
 async function handleSearch(customQ) {
+let searchMode = 'all';
+function setFilter(mode, el) {
+    vibro();
+    searchMode = mode;
+    document.querySelectorAll('.f-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+}
+
+async function handleSearch(customQ) {
     const inp = document.getElementById('query-input');
     const q = customQ || inp.value.trim();
     if (!q) return;
     if (!customQ) inp.value = '';
     vibro();
     pushBubble(q, 'user');
-    const bot = pushBubble('Ищу в базе...', 'bot');
+    const bot = pushBubble('🌍 Ищу по миру...', 'bot');
+    const query = searchMode === 'remix' ? `${q} remix phonk` : q;
+    let items = [];
+
     try {
-        const res = await fetch(`https://apple.com{encodeURIComponent(q)}&media=music&limit=4`);
-        const data = await res.json();
-        if (!data.results.length) { bot.textContent = 'Ничего не нашлось 😔'; return; }
-        bot.innerHTML = 'Нашёл треки:' + data.results.map(x => {
-            const t = x.trackName.replace(/'/g, ""), a = x.artistName.replace(/'/g, "");
-            return `<div class="res-card"><img src="${x.artworkUrl100}"><div style="flex:1;overflow:hidden;"><div class="t-name">${x.trackName}</div><div class="t-sub">${x.artistName}</div><div class="res-actions"><button class="r-btn listen" onclick="playNet('${x.previewUrl}','${t}','${a}','${x.artworkUrl100}')">▶ Слушать</button><button class="r-btn add" onclick="addNet('${x.previewUrl}','${t}','${a}','${x.artworkUrl100}')">+ В медиатеку</button></div></div></div>`;
+        if (searchMode === 'full' || searchMode === 'all' || searchMode === 'remix') {
+            const aRes = await fetch(`https://audius.co{encodeURIComponent(query)}&limit=4`);
+            const aData = await aRes.json();
+            if (aData.data) aData.data.forEach(x => items.push({
+                title: x.title, artist: x.user.name, cover: x.artwork ? x.artwork['150x150'] : '',
+                url: `https://audius.co{x.id}/stream`, tag: 'FULL'
+            }));
+        }
+        if (searchMode === 'all') {
+            const iRes = await fetch(`https://apple.com{encodeURIComponent(q)}&media=music&limit=3`);
+            const iData = await iRes.json();
+            if (iData.results) iData.results.forEach(x => items.push({
+                title: x.trackName, artist: x.artistName, cover: x.artworkUrl100, url: x.previewUrl, tag: '30s'
+            }));
+        }
+        if (!items.length) { bot.textContent = 'Ничего не нашёл 😔 Попробуй другой фильтр.'; return; }
+        bot.innerHTML = 'Найдено:' + items.map(x => {
+            const t = x.title.replace(/'/g, ""), a = x.artist.replace(/'/g, "");
+            return `<div class="res-card"><img src="${x.cover || ''}"><div style="flex:1;overflow:hidden;"><div class="t-name">${x.title}<span class="badge-tag">${x.tag}</span></div><div class="t-sub">${x.artist}</div><div class="res-actions"><button class="r-btn listen" onclick="playNet('${x.url}','${t}','${a}','${x.cover}')">▶ Слушать</button><button class="r-btn add" onclick="addNet('${x.url}','${t}','${a}','${x.cover}')">+ В медиатеку</button></div></div></div>`;
         }).join('');
-    } catch (e) { bot.textContent = 'Ошибка сети.'; }
+    } catch (e) { bot.textContent = 'Ошибка поиска. Проверь интернет.'; }
+}
+
 }
 
 function pushBubble(text, who) {
