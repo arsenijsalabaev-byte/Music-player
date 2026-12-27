@@ -44,6 +44,11 @@
             </div>
             <button class="glass-pill" onclick="configShazam()">API Ключ</button>
         </header>
+               <div class="filter-bar">
+            <button class="f-chip active" onclick="setFilter('all', this)">🌍 Весь мир</button>
+            <button class="f-chip" onclick="setFilter('full', this)">🔥 Полные треки</button>
+            <button class="f-chip" onclick="setFilter('remix', this)">⚡ Ремиксы / Фонк</button>
+               </div>
         <div id="chat-feed" class="chat-feed">
             <div class="bubble bot">Напиши название трека, нажми на микрофон для распознавания или прикрепи видео из TikTok 🎵</div>
         </div>
