@@ -99,7 +99,6 @@ const toggleSheet = open => { vibro(); document.getElementById('now-playing').cl
 const toggleShuffle = () => { vibro(); shuffle = !shuffle; document.getElementById('btn-shuf').style.opacity = shuffle ? '1' : '0.4'; };
 const toggleRepeat = () => { vibro(); repeat = !repeat; document.getElementById('btn-rep').style.opacity = repeat ? '1' : '0.4'; };
 const clearTracks = () => { if (confirm('Очистить список?')) { tracks = []; curIdx = -1; saveStore(); renderList(); } };
-
 async function handleSearch(customQ) {
     const inp = document.getElementById('query-input');
     const q = customQ || inp.value.trim();
